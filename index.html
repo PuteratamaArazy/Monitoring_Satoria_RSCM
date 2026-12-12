@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitoring Pengiriman Satoria RSCM 2026</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; }
+    .table-wrap { overflow-x: auto; max-width: 100%; border: 1px solid #e2e8f0; border-radius: 0.75rem; background: #fff; }
+    table.mon-table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 12px; }
+    table.mon-table th, table.mon-table td { border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; padding: 6px 8px; white-space: nowrap; }
+    table.mon-table thead th { background: #f1f5f9; font-weight: 600; color: #334155; text-align: center; }
+    table.mon-table .sticky-col-1 { position: sticky; left: 0; z-index: 20; background: #fff; border-right: 2px solid #cbd5e1; }
+    table.mon-table thead .sticky-col-1 { background: #f1f5f9; z-index: 30; }
+    .cell-terkirim { background-color: #dcfce7 !important; color: #14532d !important; font-weight: 600; }
+    .cell-tidak { background-color: #fee2e2 !important; color: #991b1b !important; font-weight: 600; }
+    .cell-terjadwal { background-color: #ffffff; color: #334155; }
+    .cell-clickable { cursor: pointer; transition: filter 0.12s ease, transform 0.1s ease; }
+    .cell-clickable:hover { filter: brightness(0.95); outline: 1.5px solid #3b82f6; outline-offset: -1.5px; }
+    .tab-btn.active { background: #0f172a; color: #ffffff; border-color: #0f172a; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold shadow-sm">
+          <i data-lucide="package-check" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">Monitoring Satoria RSCM 2026</h1>
+          <p class="text-xs text-slate-500">Database Terhubung: PO, Kiriman per Lokasi, Status Hijau (Terkirim), Rekap &amp; Master Harga</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="monthSelect" class="px-3 py-1.5 text-sm font-medium bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+        <button id="btnSheetSync" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold bg-emerald-50 border border-emerald-300 rounded-lg hover:bg-emerald-100 text-emerald-800">
+          <i data-lucide="link" class="w-3.5 h-3.5"></i> <span id="syncBadgeText">Hubungkan Google Sheet</span>
+        </button>
+        <button id="btnAddMonth" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-50 text-slate-700">
+          <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i> Bulan Baru
+        </button>
+        <button id="btnExportCsv" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-50 text-slate-700">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV
+        </button>
+        <button id="btnExportJson" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-50 text-slate-700">
+          <i data-lucide="file-json" class="w-3.5 h-3.5"></i> JSON
+        </button>
+        <button id="btnResetData" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 text-rose-700">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pb-2.5 flex flex-wrap items-center gap-2">
+      <button data-tab="monitoring" class="tab-btn active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium border border-slate-200 transition">Tabel Monitoring &amp; Input</button>
+      <button data-tab="rekap" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">Rekap Realisasi &amp; Kekurangan</button>
+      <button data-tab="catatan" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">Catatan &amp; Info Terkirim</button>
+      <button data-tab="master" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">Master Produk &amp; Harga</button>
+      <button data-tab="lintas" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">Ringkasan Lintas Bulan</button>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- KPI Strip -->
+    <section id="kpiStrip" class="grid grid-cols-2 lg:grid-cols-5 gap-3"></section>
+
+    <!-- Legend + Quick Action Bar -->
+    <section id="legendBar" class="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-4 text-xs">
+        <span class="font-semibold text-slate-700">Keterangan Warna Sel:</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-emerald-100 border border-emerald-400 inline-block"></span><strong class="text-emerald-800">Hijau = Sudah Terkirim</strong></span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-rose-100 border border-rose-400 inline-block"></span><strong class="text-rose-800">Merah = Tidak Terkirim</strong></span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-white border border-slate-300 inline-block"></span><span class="text-slate-600">Putih = Terjadwal / Belum Terkirim</span></span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="relative">
+          <input id="searchProduct" type="text" placeholder="Cari produk..." class="pl-7 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 w-40 sm:w-48" />
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2"></i>
+        </div>
+        <select id="filterStatus" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+          <option value="all">Semua Status PO</option>
+          <option value="lunas">Terkirim Penuh (Hijau 100%)</option>
+          <option value="kurang">Masih Ada Kekurangan</option>
+        </select>
+        <button id="btnAddPo" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-sm">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Produk / PO
+        </button>
+        <button id="btnAddDelivery" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-lg shadow-sm">
+          <i data-lucide="truck" class="w-3.5 h-3.5"></i> Input Kiriman
+        </button>
+      </div>
+    </section>
+
+    <!-- TAB 1: MONITORING TABLE -->
+    <section id="tab-monitoring" class="space-y-4">
+      <div class="table-wrap shadow-sm">
+        <table id="monitoringTable" class="mon-table"></table>
+      </div>
+
+      <!-- Panel Informasi & Catatan Sudah Terkirim (Hijau) -->
+      <div class="bg-white border border-emerald-200 rounded-xl p-4 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <h2 class="text-sm font-bold text-slate-900">Catatan &amp; Informasi Status Terkirim (Sel Hijau) — <span id="noteMonthLabel"></span></h2>
+          </div>
+          <button id="btnAddNoteQuick" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-100">
+            <i data-lucide="message-square-plus" class="w-3.5 h-3.5"></i> Tambah Catatan
+          </button>
+        </div>
+        <div id="greenSummaryGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: REKAP REALISASI & KEKURANGAN -->
+    <section id="tab-rekap" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 table-wrap shadow-sm">
+          <table id="rekapTable" class="w-full text-xs text-left"></table>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col">
+          <h3 class="text-sm font-bold text-slate-900 mb-1">PO vs Terkirim (Hijau) per Produk</h3>
+          <p class="text-xs text-slate-500 mb-3">Terhubung langsung dengan status sel hijau pada tabel monitoring.</p>
+          <div class="relative h-72 flex-1">
+            <canvas id="rekapChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CATATAN & INFO TERKIRIM -->
+    <section id="tab-catatan" class="hidden space-y-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Log Catatan Pengiriman &amp; Informasi Terkirim</h2>
+            <p class="text-xs text-slate-500">Menampilkan seluruh kiriman berwarna hijau (sudah terkirim), merah (tidak terkirim), serta catatan khusus dari tabel.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="logFilterStatus" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+              <option value="all">Semua Status</option>
+              <option value="terkirim">Hijau (Sudah Terkirim)</option>
+              <option value="tidak_terkirim">Merah (Tidak Terkirim)</option>
+              <option value="terjadwal">Terjadwal</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="logTable" class="w-full text-xs text-left"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MASTER PRODUK & HARGA -->
+    <section id="tab-master" class="hidden space-y-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Master Produk, Isi Karton &amp; Setting Harga</h2>
+            <p class="text-xs text-slate-500">Perubahan Isi per Karton di sini otomatis memperbarui kolom Qty (karton) &amp; Kekurangan (karton) di semua bulan.</p>
+          </div>
+          <button id="btnAddMasterProd" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-800">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Master Produk
+          </button>
+        </div>
+        <div class="table-wrap">
+          <table id="masterTable" class="w-full text-xs text-left"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: RINGKASAN LINTAS BULAN -->
+    <section id="tab-lintas" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-900 mb-1">Tren PO vs Realisasi Terkirim (Hijau) 2026</h3>
+          <p class="text-xs text-slate-500 mb-3">Total botol per bulan dari April hingga Desember 2026.</p>
+          <div class="relative h-72">
+            <canvas id="trendChart"></canvas>
+          </div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-900 mb-1">Distribusi Terkirim per Lokasi (Sept–Des 2026)</h3>
+          <p class="text-xs text-slate-500 mb-3">Perbandingan volume terkirim (hijau) ke IPL, Gedung A, dan Kiara.</p>
+          <div class="relative h-72">
+            <canvas id="locationChart"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="table-wrap shadow-sm">
+        <table id="lintasTable" class="w-full text-xs text-left"></table>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: INPUT / EDIT KIRIMAN & STATUS SEL -->
+  <div id="modalOverlay" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden border border-slate-200">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 id="modalTitle" class="text-sm font-bold text-slate-900">Input Data</h3>
+        <button id="modalClose" class="p-1 rounded-lg hover:bg-slate-200 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="modalBody" class="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs"></div>
+      <div id="modalFooter" class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2"></div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script>
+    const INITIAL_DB = {"masterProduk": [{"produk": "NS 500ml", "isiKarton": 20, "discKF": 4.0, "discMarketing": 20.51, "settingHarga": null}, {"produk": "KCL 25ml", "isiKarton": 480, "discKF": 4.0, "discMarketing": 23.0, "settingHarga": null}, {"produk": "D5%", "isiKarton": 20, "discKF": 4.0, "discMarketing": 11.0, "settingHarga": 6924}, {"produk": "WFI 25ml", "isiKarton": 480, "discKF": 4.0, "discMarketing": 23.0, "settingHarga": null}, {"produk": "RL", "isiKarton": 20, "discKF": 4.0, "discMarketing": 21.0, "settingHarga": 7656}, {"produk": "NS 25ml", "isiKarton": 480, "discKF": 4.0, "discMarketing": 23.0, "settingHarga": null}, {"produk": "RA", "isiKarton": 20, "discKF": 4.0, "discMarketing": 19.0, "settingHarga": 7658}, {"produk": "NS 100ml", "isiKarton": 40, "discKF": 4.0, "discMarketing": 20.0, "settingHarga": null}, {"produk": "D10%", "isiKarton": 20, "discKF": 4.0, "discMarketing": 11.0, "settingHarga": 7523}, {"produk": "NS 250ml", "isiKarton": 40, "discKF": 4.0, "discMarketing": 11.0, "settingHarga": null}], "months": {"2026-12": {"label": "Desember 2026", "items": [{"id": "2026-12-1", "produk": "NS 500ml", "qtyPO": 38000, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 3000, "status": "terkirim"}, "kiara": {"qty": 1000, "status": "terkirim"}}, {"ke": 2, "tanggal": "14", "catatan": "", "ipl": {"qty": 8000, "status": "terjadwal"}, "gedungA": {"qty": 1000, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 3, "tanggal": "23", "catatan": "", "ipl": {"qty": 5000, "status": "terjadwal"}, "gedungA": {"qty": 2000, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "28", "catatan": "", "ipl": {"qty": 5000, "status": "terjadwal"}, "gedungA": {"qty": 5000, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-12-2", "produk": "NS 25ml", "qtyPO": 12000, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 11880, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-12-3", "produk": "KCL 25ml", "qtyPO": 4200, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 4200, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-12-4", "produk": "D5%", "qtyPO": 1340, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 1100, "status": "terkirim"}, "gedungA": {"qty": 240, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-12-5", "produk": "NS 250ml", "qtyPO": 1200, "deliveries": []}, {"id": "2026-12-6", "produk": "D10%", "qtyPO": 1600, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 1360, "status": "terkirim"}, "gedungA": {"qty": 240, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-12-7", "produk": "RA", "qtyPO": 12000, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 600, "status": "terkirim"}, "kiara": {"qty": 400, "status": "terkirim"}}, {"ke": 2, "tanggal": "14", "catatan": "", "ipl": {"qty": 5500, "status": "terjadwal"}, "gedungA": {"qty": 500, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-12-8", "produk": "NS 100ml", "qtyPO": 32000, "deliveries": [{"ke": 1, "tanggal": "10", "catatan": "", "ipl": {"qty": 8000, "status": "terkirim"}, "gedungA": {"qty": 6000, "status": "terkirim"}, "kiara": {"qty": 4000, "status": "terkirim"}}, {"ke": 2, "tanggal": "14", "catatan": "", "ipl": {"qty": 2000, "status": "terjadwal"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-12-9", "produk": "RL", "qtyPO": 10000, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 4000, "status": "terkirim"}, "gedungA": {"qty": 600, "status": "terkirim"}, "kiara": {"qty": 600, "status": "terkirim"}}, {"ke": 2, "tanggal": "14", "catatan": "", "ipl": {"qty": 4200, "status": "terjadwal"}, "gedungA": {"qty": 600, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-12-10", "produk": "WFI 25ml", "qtyPO": 27360, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 12000, "status": "terkirim"}, "gedungA": {"qty": 1440, "status": "terkirim"}, "kiara": {"qty": 2400, "status": "terkirim"}}, {"ke": 2, "tanggal": "14", "catatan": "", "ipl": {"qty": 8640, "status": "terjadwal"}, "gedungA": {"qty": 480, "status": "terjadwal"}, "kiara": {"qty": 2400, "status": "terjadwal"}}]}]}, "2026-11": {"label": "November 2026", "items": [{"id": "2026-11-1", "produk": "NS 500ml", "qtyPO": 20000, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 3000, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "16", "catatan": "", "ipl": {"qty": 4000, "status": "terkirim"}, "gedungA": {"qty": 2000, "status": "terkirim"}, "kiara": {"qty": 1000, "status": "terkirim"}}, {"ke": 3, "tanggal": "23", "catatan": "", "ipl": {"qty": 2000, "status": "terkirim"}, "gedungA": {"qty": 3000, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-11-2", "produk": "NS 25ml", "qtyPO": 3000, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-11-3", "produk": "KCL 25ml", "qtyPO": 1320, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 1320, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-11-4", "produk": "D5%", "qtyPO": 1200, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 1080, "status": "terkirim"}, "gedungA": {"qty": 120, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-11-5", "produk": "NS 250ml", "qtyPO": 800, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 800, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-11-6", "produk": "D10%", "qtyPO": 800, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 600, "status": "terkirim"}, "gedungA": {"qty": 200, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-11-7", "produk": "RL", "qtyPO": 5000, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 2000, "status": "terkirim"}, "gedungA": {"qty": 600, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "Kiara tanggal : 11 (Gedung A tanggal = 16)", "catatan": "Kiara tanggal : 11 (Gedung A tanggal = 16)", "ipl": {"qty": 0, "status": "terjadwal"}, "gedungA": {"qty": 500, "status": "terkirim"}, "kiara": {"qty": 400, "status": "terkirim"}}, {"ke": 3, "tanggal": "20", "catatan": "", "ipl": {"qty": 900, "status": "terkirim"}, "gedungA": {"qty": 600, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-11-8", "produk": "NS 100ml", "qtyPO": 40000, "deliveries": [{"ke": 2, "tanggal": "16", "catatan": "", "ipl": {"qty": 4000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 3, "tanggal": "18", "catatan": "", "ipl": {"qty": 0, "status": "terjadwal"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 4000, "status": "terkirim"}}, {"ke": 4, "tanggal": "26", "catatan": "", "ipl": {"qty": 0, "status": "terjadwal"}, "gedungA": {"qty": 6000, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 5, "tanggal": "27 (Gedung A tanggal 30)", "catatan": "27 (Gedung A tanggal 30)", "ipl": {"qty": 6000, "status": "terkirim"}, "gedungA": {"qty": 2000, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-11-9", "produk": "RA", "qtyPO": 10000, "deliveries": [{"ke": 2, "tanggal": "11", "catatan": "", "ipl": {"qty": 6000, "status": "terkirim"}, "gedungA": {"qty": 500, "status": "terkirim"}, "kiara": {"qty": 400, "status": "terkirim"}}, {"ke": 3, "tanggal": "20", "catatan": "", "ipl": {"qty": 800, "status": "terkirim"}, "gedungA": {"qty": 600, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "26", "catatan": "", "ipl": {"qty": 0, "status": "terjadwal"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 400, "status": "terkirim"}}, {"ke": 5, "tanggal": "30", "catatan": "", "ipl": {"qty": 0, "status": "terjadwal"}, "gedungA": {"qty": 600, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-11-10", "produk": "WFI 25ml", "qtyPO": 18000, "deliveries": [{"ke": 2, "tanggal": "17", "catatan": "", "ipl": {"qty": 10800, "status": "terkirim"}, "gedungA": {"qty": 1440, "status": "terkirim"}, "kiara": {"qty": 2400, "status": "terkirim"}}, {"ke": 3, "tanggal": "23", "catatan": "", "ipl": {"qty": 0, "status": "terjadwal"}, "gedungA": {"qty": 960, "status": "terkirim"}, "kiara": {"qty": 2400, "status": "terkirim"}}]}, {"id": "2026-11-11", "produk": "KCL 25ml", "qtyPO": 720, "deliveries": [{"ke": 5, "tanggal": "27", "catatan": "", "ipl": {"qty": 720, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}]}, "2026-10": {"label": "Oktober 2026", "items": [{"id": "2026-10-1", "produk": "D5%", "qtyPO": 600, "deliveries": [{"ke": 1, "tanggal": "14", "catatan": "", "ipl": {"qty": 500, "status": "terkirim"}, "gedungA": {"qty": 100, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-10-2", "produk": "NS 500ml", "qtyPO": 10000, "deliveries": [{"ke": 1, "tanggal": "14", "catatan": "", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 4000, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "26", "catatan": "", "ipl": {"qty": 1000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-10-3", "produk": "NS 25ml", "qtyPO": 6960, "deliveries": [{"ke": 1, "tanggal": "14", "catatan": "", "ipl": {"qty": 6960, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-10-4", "produk": "D10%", "qtyPO": 1000, "deliveries": [{"ke": 1, "tanggal": "14", "catatan": "", "ipl": {"qty": 900, "status": "terkirim"}, "gedungA": {"qty": 100, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-10-5", "produk": "NS 250ml", "qtyPO": 400, "deliveries": [{"ke": 1, "tanggal": "14", "catatan": "", "ipl": {"qty": 80, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "26", "catatan": "", "ipl": {"qty": 320, "status": "tidak_terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-10-6", "produk": "KCL 25ml", "qtyPO": 600, "deliveries": [{"ke": 2, "tanggal": "15", "catatan": "", "ipl": {"qty": 600, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-10-7", "produk": "NS 25ml", "qtyPO": 6960, "deliveries": [{"ke": 2, "tanggal": "15", "catatan": "", "ipl": {"qty": 1320, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "26", "catatan": "", "ipl": {"qty": 5640, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-10-8", "produk": "RA", "qtyPO": 5000, "deliveries": [{"ke": 2, "tanggal": "15", "catatan": "", "ipl": {"qty": 2000, "status": "terkirim"}, "gedungA": {"qty": 400, "status": "terkirim"}, "kiara": {"qty": 400, "status": "terkirim"}}, {"ke": 3, "tanggal": "20", "catatan": "", "ipl": {"qty": 0, "status": "terjadwal"}, "gedungA": {"qty": 500, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "26", "catatan": "", "ipl": {"qty": 100, "status": "terkirim"}, "gedungA": {"qty": 600, "status": "terkirim"}, "kiara": {"qty": 400, "status": "terkirim"}}, {"ke": 5, "tanggal": "30", "catatan": "", "ipl": {"qty": 600, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-10-9", "produk": "WFI 25ml", "qtyPO": 12000, "deliveries": [{"ke": 2, "tanggal": "15", "catatan": "", "ipl": {"qty": 9600, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 2400, "status": "terkirim"}}]}, {"id": "2026-10-10", "produk": "NS 500ml", "qtyPO": 20000, "deliveries": [{"ke": 3, "tanggal": "22", "catatan": "", "ipl": {"qty": 0, "status": "terjadwal"}, "gedungA": {"qty": 1000, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "26", "catatan": "", "ipl": {"qty": 4000, "status": "terkirim"}, "gedungA": {"qty": 2000, "status": "terkirim"}, "kiara": {"qty": 1000, "status": "terkirim"}}, {"ke": 5, "tanggal": "30", "catatan": "", "ipl": {"qty": 4000, "status": "terkirim"}, "gedungA": {"qty": 2000, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-10-11", "produk": "NS 100ml", "qtyPO": 45000, "deliveries": [{"ke": 2, "tanggal": "15", "catatan": "", "ipl": {"qty": 2000, "status": "terkirim"}, "gedungA": {"qty": 8000, "status": "terkirim"}, "kiara": {"qty": 4000, "status": "terkirim"}}, {"ke": 3, "tanggal": "(IPL tanggal 20 ) Lainnya tgl 22", "catatan": "(IPL tanggal 20 ) Lainnya tgl 22", "ipl": {"qty": 4000, "status": "terkirim"}, "gedungA": {"qty": 4000, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "26", "catatan": "", "ipl": {"qty": 6000, "status": "terkirim"}, "gedungA": {"qty": 4000, "status": "terkirim"}, "kiara": {"qty": 4000, "status": "terkirim"}}, {"ke": 5, "tanggal": "30", "catatan": "", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 4000, "status": "terkirim"}, "kiara": {"qty": 2000, "status": "terkirim"}}]}, {"id": "2026-10-12", "produk": "RL", "qtyPO": 3000, "deliveries": [{"ke": 5, "tanggal": "30", "catatan": "", "ipl": {"qty": 2000, "status": "terkirim"}, "gedungA": {"qty": 600, "status": "terkirim"}, "kiara": {"qty": 400, "status": "terkirim"}}]}]}, "2026-09": {"label": "September 2026", "items": [{"id": "2026-09-1", "produk": "NS 250ml", "qtyPO": 600, "deliveries": [{"ke": 3, "tanggal": "16", "catatan": "", "ipl": {"qty": 160, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "21", "catatan": "", "ipl": {"qty": 440, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-09-2", "produk": "D10%", "qtyPO": 1200, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 1200, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-09-3", "produk": "RA", "qtyPO": 10000, "deliveries": [{"ke": 1, "tanggal": "13", "catatan": "", "ipl": {"qty": 0, "status": "terjadwal"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 3, "tanggal": "14", "catatan": "", "ipl": {"qty": 2000, "status": "terkirim"}, "gedungA": {"qty": 600, "status": "terkirim"}, "kiara": {"qty": 400, "status": "terkirim"}}, {"ke": 4, "tanggal": "21", "catatan": "", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 600, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 5, "tanggal": "28", "catatan": "", "ipl": {"qty": 2400, "status": "terkirim"}, "gedungA": {"qty": 600, "status": "terkirim"}, "kiara": {"qty": 400, "status": "terkirim"}}]}, {"id": "2026-09-4", "produk": "NS 100ml", "qtyPO": 43000, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 2000, "status": "terkirim"}, "gedungA": {"qty": 2000, "status": "terkirim"}, "kiara": {"qty": 2000, "status": "terkirim"}}, {"ke": 3, "tanggal": "14", "catatan": "", "ipl": {"qty": 0, "status": "terjadwal"}, "gedungA": {"qty": 4000, "status": "tidak_terkirim"}, "kiara": {"qty": 2000, "status": "tidak_terkirim"}}, {"ke": 4, "tanggal": "25", "catatan": "", "ipl": {"qty": 4000, "status": "terkirim"}, "gedungA": {"qty": 2000, "status": "terkirim"}, "kiara": {"qty": 2000, "status": "terkirim"}}, {"ke": 5, "tanggal": "(IPL TANGGAL 29) Lainnya tanggal  30", "catatan": "(IPL TANGGAL 29) Lainnya tanggal  30", "ipl": {"qty": 4000, "status": "terkirim"}, "gedungA": {"qty": 4000, "status": "terjadwal"}, "kiara": {"qty": 2000, "status": "terjadwal"}}]}, {"id": "2026-09-5", "produk": "KCL 25ml", "qtyPO": 600, "deliveries": [{"ke": 3, "tanggal": "16", "catatan": "", "ipl": {"qty": 600, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-09-6", "produk": "WFI 25ml", "qtyPO": 18000, "deliveries": [{"ke": 3, "tanggal": "14", "catatan": "", "ipl": {"qty": 0, "status": "terjadwal"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 2400, "status": "terkirim"}}, {"ke": 4, "tanggal": "17", "catatan": "", "ipl": {"qty": 13200, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 5, "tanggal": "28", "catatan": "", "ipl": {"qty": 0, "status": "terjadwal"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 2400, "status": "terkirim"}}]}, {"id": "2026-09-7", "produk": "D5%", "qtyPO": 1400, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "", "ipl": {"qty": 1400, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-09-8", "produk": "NS 500ml", "qtyPO": 6600, "deliveries": [{"ke": 2, "tanggal": "11", "catatan": "", "ipl": {"qty": 2600, "status": "terkirim"}, "gedungA": {"qty": 3000, "status": "terkirim"}, "kiara": {"qty": 1000, "status": "terkirim"}}]}, {"id": "2026-09-9", "produk": "NS 25ml", "qtyPO": 10000, "deliveries": [{"ke": 2, "tanggal": "11", "catatan": "", "ipl": {"qty": 7600, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 2400, "status": "terkirim"}}]}, {"id": "2026-09-10", "produk": "RL", "qtyPO": 5000, "deliveries": [{"ke": 1, "tanggal": "13", "catatan": "", "ipl": {"qty": 0, "status": "terjadwal"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 3, "tanggal": "14", "catatan": "", "ipl": {"qty": 2000, "status": "terkirim"}, "gedungA": {"qty": 600, "status": "terkirim"}, "kiara": {"qty": 400, "status": "terkirim"}}, {"ke": 4, "tanggal": "21", "catatan": "", "ipl": {"qty": 2000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 5, "tanggal": "28", "catatan": "", "ipl": {"qty": 0, "status": "terjadwal"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-09-11", "produk": "NS 500ml", "qtyPO": 32000, "deliveries": [{"ke": 3, "tanggal": "16", "catatan": "", "ipl": {"qty": 8000, "status": "terkirim"}, "gedungA": {"qty": 2000, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "23", "catatan": "", "ipl": {"qty": 8000, "status": "terkirim"}, "gedungA": {"qty": 2000, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 5, "tanggal": "(IPL TANGGAL 29) Lainnya tanggal  30", "catatan": "(IPL TANGGAL 29) Lainnya tanggal  30", "ipl": {"qty": 8000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-09-12", "produk": "RL", "qtyPO": 8000, "deliveries": [{"ke": 4, "tanggal": "21", "catatan": "", "ipl": {"qty": 400, "status": "terkirim"}, "gedungA": {"qty": 600, "status": "terkirim"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 5, "tanggal": "28", "catatan": "", "ipl": {"qty": 3600, "status": "terkirim"}, "gedungA": {"qty": 1000, "status": "terkirim"}, "kiara": {"qty": 400, "status": "terkirim"}}]}]}, "2026-08": {"label": "Agustus 2026", "items": [{"id": "2026-08-1", "produk": "NS 25ml", "qtyPO": 3000, "deliveries": [{"ke": 1, "tanggal": "19", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-08-2", "produk": "RL", "qtyPO": 12000, "deliveries": [{"ke": 1, "tanggal": "11", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3500, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "19", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 3, "tanggal": "24", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 300, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "28", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1900, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-08-3", "produk": "RA", "qtyPO": 14000, "deliveries": [{"ke": 1, "tanggal": "7", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "19", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 3, "tanggal": "24", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 4300, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "28", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1700, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-08-4", "produk": "NS 250ml", "qtyPO": 1400, "deliveries": [{"ke": 1, "tanggal": "13", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-08-5", "produk": "NS 100ml", "qtyPO": 32000, "deliveries": [{"ke": 1, "tanggal": "6", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 10000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "14", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 3, "tanggal": "21", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 6000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "27", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 11000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-08-6", "produk": "D10%", "qtyPO": 1300, "deliveries": [{"ke": 1, "tanggal": "13", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1300, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-08-7", "produk": "NS 500ml", "qtyPO": 41000, "deliveries": [{"ke": 1, "tanggal": "6", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "10", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 10000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 3, "tanggal": "14", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 7000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "20", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 7000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 5, "tanggal": "26", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 9000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-08-8", "produk": "KCL 25ml", "qtyPO": 4200, "deliveries": [{"ke": 1, "tanggal": "19", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 4200, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-08-9", "produk": "D5%", "qtyPO": 1500, "deliveries": [{"ke": 1, "tanggal": "13", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1500, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-08-10", "produk": "WFI 25ml", "qtyPO": 22800, "deliveries": [{"ke": 1, "tanggal": "13", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 22800, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-08-11", "produk": "NS 25ml", "qtyPO": 4200, "deliveries": [{"ke": 1, "tanggal": "19", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 4200, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}]}, "2026-07": {"label": "Juli 2026", "items": [{"id": "2026-07-1", "produk": "RL", "qtyPO": 7000, "deliveries": [{"ke": 1, "tanggal": "14", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "29", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 2000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-07-2", "produk": "NS 25ml", "qtyPO": 5440, "deliveries": [{"ke": 1, "tanggal": "14", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 5400, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-07-3", "produk": "WFI 25ml", "qtyPO": 18000, "deliveries": [{"ke": 1, "tanggal": "8", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 18000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-07-4", "produk": "D5%", "qtyPO": 1000, "deliveries": [{"ke": 1, "tanggal": "14", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-07-5", "produk": "NS 500ml", "qtyPO": 35000, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "15", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 12000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 3, "tanggal": "21", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 6000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "23", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-07-6", "produk": "D10%", "qtyPO": 1000, "deliveries": [{"ke": 1, "tanggal": "8", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-07-7", "produk": "RA", "qtyPO": 8000, "deliveries": [{"ke": 1, "tanggal": "8", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "21", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-07-8", "produk": "NS 100ml", "qtyPO": 50000, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 4000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "21", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 2000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 3, "tanggal": "27", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 8000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "30", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 10000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-07-9", "produk": "NS 25ml", "qtyPO": 6000, "deliveries": [{"ke": 1, "tanggal": "27", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 6000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-07-10", "produk": "NS 250ml", "qtyPO": 400, "deliveries": [{"ke": 1, "tanggal": "29", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 400, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-07-11", "produk": "KCL 25ml", "qtyPO": 2400, "deliveries": []}]}, "2026-06": {"label": "Juni 2026", "items": [{"id": "2026-06-1", "produk": "NS 25ml", "qtyPO": 5600, "deliveries": [{"ke": 1, "tanggal": "19", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3840, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "26", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1200, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-06-2", "produk": "KCL 25ml", "qtyPO": 3000, "deliveries": [{"ke": 1, "tanggal": "23", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-06-3", "produk": "WFI 25ml", "qtyPO": 16000, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 15960, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-06-4", "produk": "D5%", "qtyPO": 1300, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1300, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-06-5", "produk": "RL", "qtyPO": 2400, "deliveries": [{"ke": 1, "tanggal": "15", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 2400, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-06-6", "produk": "NS 500ml", "qtyPO": 32000, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3700, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "18", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 8000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 3, "tanggal": "23", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 4000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "29", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-06-7", "produk": "NS 250ml", "qtyPO": 1000, "deliveries": [{"ke": 1, "tanggal": "19", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-06-8", "produk": "D10%", "qtyPO": 300, "deliveries": [{"ke": 1, "tanggal": "19", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 300, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-06-9", "produk": "RA", "qtyPO": 5000, "deliveries": [{"ke": 1, "tanggal": "9", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-06-10", "produk": "NS 100ml", "qtyPO": 50000, "deliveries": [{"ke": 1, "tanggal": "10", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "12", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 4000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 3, "tanggal": "15", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 4000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "23", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 4000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 5, "tanggal": "26", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 8000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 6, "tanggal": "29", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 2000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-06-11", "produk": "RL", "qtyPO": 3780, "deliveries": [{"ke": 1, "tanggal": "19", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 2600, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "25", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1180, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-06-12", "produk": "RL", "qtyPO": 1000, "deliveries": [{"ke": 1, "tanggal": "25", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}]}, "2026-05": {"label": "Mei 2026", "items": [{"id": "2026-05-1", "produk": "NS 25ml", "qtyPO": 2700, "deliveries": [{"ke": 1, "tanggal": "", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 2640, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-05-2", "produk": "RL", "qtyPO": 7100, "deliveries": [{"ke": 1, "tanggal": "18", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 4500, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "25", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 2600, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-05-3", "produk": "KCL 25ml", "qtyPO": 3500, "deliveries": [{"ke": 1, "tanggal": "8", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3480, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-05-4", "produk": "WFI 25ml", "qtyPO": 20000, "deliveries": [{"ke": 1, "tanggal": "8", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 19920, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-05-5", "produk": "D5%", "qtyPO": 1500, "deliveries": [{"ke": 1, "tanggal": "8", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1500, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-05-6", "produk": "NS 500ml", "qtyPO": 31000, "deliveries": [{"ke": 1, "tanggal": "11", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "12", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 3, "tanggal": "13", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "19", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 5, "tanggal": "", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 6, "tanggal": "", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 8000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-05-7", "produk": "NS 250ml", "qtyPO": 400, "deliveries": [{"ke": 1, "tanggal": "8", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 240, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-05-8", "produk": "NS 100ml", "qtyPO": 50000, "deliveries": [{"ke": 1, "tanggal": "18", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 10000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 9000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-05-9", "produk": "D10%", "qtyPO": 1500, "deliveries": [{"ke": 1, "tanggal": "", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 500, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "25", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-05-10", "produk": "RA", "qtyPO": 11400, "deliveries": [{"ke": 1, "tanggal": "12", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "13", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 3, "tanggal": "25", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1400, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}]}, "2026-04": {"label": "April 2026", "items": [{"id": "2026-04-1", "produk": "NS 250ml", "qtyPO": 900, "deliveries": [{"ke": 1, "tanggal": "17", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 880, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-04-2", "produk": "NS 100ml", "qtyPO": 30000, "deliveries": [{"ke": 1, "tanggal": "7", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 4000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "21", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 4000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 3, "tanggal": "23", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 10000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-04-3", "produk": "RA", "qtyPO": 4000, "deliveries": [{"ke": 1, "tanggal": "17", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "29", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-04-4", "produk": "KCL 25ml", "qtyPO": 2200, "deliveries": [{"ke": 1, "tanggal": "14", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 2160, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-04-5", "produk": "WFI 25ml", "qtyPO": 15000, "deliveries": [{"ke": 1, "tanggal": "14", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 15000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-04-6", "produk": "NS 25ml", "qtyPO": 1080, "deliveries": [{"ke": 1, "tanggal": "14", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 120, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-04-7", "produk": "RL", "qtyPO": 8000, "deliveries": [{"ke": 1, "tanggal": "13", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "14", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-04-8", "produk": "NS 500ml", "qtyPO": 32000, "deliveries": [{"ke": 1, "tanggal": "7", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 2, "tanggal": "8", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 3, "tanggal": "18", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 4000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 4, "tanggal": "21", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 3000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 5, "tanggal": "23", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 500, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 6, "tanggal": "27", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 5000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}, {"ke": 7, "tanggal": "28", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 10000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-04-9", "produk": "D10%", "qtyPO": 1000, "deliveries": [{"ke": 1, "tanggal": "8", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-04-10", "produk": "D5%", "qtyPO": 1100, "deliveries": [{"ke": 1, "tanggal": "17", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 1100, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-04-11", "produk": "NS 250ml", "qtyPO": 700, "deliveries": [{"ke": 1, "tanggal": "29", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 680, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}, {"id": "2026-04-12", "produk": "NS 25ml", "qtyPO": 6000, "deliveries": [{"ke": 1, "tanggal": "30", "catatan": "Data historis (total gabungan lokasi)", "ipl": {"qty": 6000, "status": "terkirim"}, "gedungA": {"qty": 0, "status": "terjadwal"}, "kiara": {"qty": 0, "status": "terjadwal"}}]}]}}};
+    const STORAGE_KEY = 'monitoring_satoria_rscm_2026_v1';
+    const GAS_URL_KEY = 'monitoring_satoria_gas_url_v1';
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzUkJeM3lOCHBFw0KfTxh19eLfvUnxsd7vFRRohEhRmKM5yP33njfzkXTV-x4XDrXO_fg/exec';
+
+    function getGasUrl() {
+      try { return localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL; } catch (e) { return DEFAULT_GAS_URL; }
+    }
+    function setGasUrl(url) {
+      try {
+        if (url) localStorage.setItem(GAS_URL_KEY, url.trim());
+        else localStorage.removeItem(GAS_URL_KEY);
+      } catch (e) {}
+      updateSyncBadge();
+    }
+    function updateSyncBadge() {
+      const el = document.getElementById('syncBadgeText');
+      if (!el) return;
+      el.textContent = getGasUrl() ? 'Terhubung ke Sheet ✓' : 'Hubungkan Google Sheet';
+    }
+    async function pushToSheet(payload) {
+      const url = getGasUrl();
+      if (!url) return false;
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          showToast('Tersimpan di browser & Google Spreadsheet!');
+          return true;
+        } else {
+          showToast('Browser tersimpan, tapi Sheet error: ' + (data?.error || 'unknown'));
+        }
+      } catch (err) {
+        showToast('Browser tersimpan. Gagal kirim ke Sheet (cek URL Web App).');
+      }
+      return false;
+    }
+    async function pullFromSheet() {
+      const url = getGasUrl();
+      if (!url) { showToast('Masukkan URL Web App Apps Script terlebih dahulu.'); return; }
+      try {
+        showToast('Mengambil data dari Google Spreadsheet...');
+        const res = await fetch(url + '?month=' + encodeURIComponent(state.activeMonth));
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.items)) {
+          state.db.months[state.activeMonth].items = data.items;
+          saveState();
+          renderAll();
+          showToast('Data ' + data.sheetName + ' berhasil disinkronkan dari Google Sheet!');
+        } else {
+          showToast('Gagal tarik data: ' + (data?.error || 'Format tidak sesuai'));
+        }
+      } catch (err) {
+        showToast('Gagal terhubung ke Google Sheet. Pastikan akses Web App = Anyone.');
+      }
+    }
+
+    let state = {
+      db: null,
+      activeMonth: '2026-12',
+      activeTab: 'monitoring',
+      search: '',
+      filterStatus: 'all',
+      logFilterStatus: 'all'
+    };
+
+    let charts = { rekap: null, trend: null, location: null };
+
+    function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.months && parsed.masterProduk) {
+            state.db = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
+      state.db = clone(INITIAL_DB);
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.db));
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function fmt(num) {
+      if (num === null || num === undefined || isNaN(num)) return '-';
+      return Number(num).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+    }
+
+    function getKarton(prodName) {
+      const up = String(prodName || '').trim().toUpperCase();
+      const found = state.db.masterProduk.find(m => m.produk.toUpperCase() === up);
+      return found ? Number(found.isiKarton) || 20 : 20;
+    }
+
+    function calcItemStats(item) {
+      let terkirim = 0, tidakTerkirim = 0, terjadwal = 0;
+      let iplTerkirim = 0, gaTerkirim = 0, kiaTerkirim = 0;
+      (item.deliveries || []).forEach(d => {
+        const locs = [
+          ['ipl', d.ipl],
+          ['gedungA', d.gedungA],
+          ['kiara', d.kiara]
+        ];
+        locs.forEach(([k, obj]) => {
+          const q = Number(obj?.qty) || 0;
+          const st = obj?.status || 'terjadwal';
+          if (st === 'terkirim') {
+            terkirim += q;
+            if (k === 'ipl') iplTerkirim += q;
+            if (k === 'gedungA') gaTerkirim += q;
+            if (k === 'kiara') kiaTerkirim += q;
+          } else if (st === 'tidak_terkirim') {
+            tidakTerkirim += q;
+          } else {
+            terjadwal += q;
+          }
+        });
+      });
+      const totalInput = terkirim + tidakTerkirim + terjadwal;
+      const qtyPO = Number(item.qtyPO) || 0;
+      const isi = getKarton(item.produk);
+      const qtyKarton = qtyPO / isi;
+      const kurangBotol = Math.max(0, qtyPO - terkirim);
+      const lebihBotol = Math.max(0, terkirim - qtyPO);
+      const sisaRencana = terkirim + terjadwal - qtyPO;
+      const kurangKarton = (terkirim - qtyPO) / isi;
+      const pct = qtyPO > 0 ? Math.min(100, (terkirim / qtyPO) * 100) : 0;
+      return {
+        qtyPO, isi, qtyKarton, terkirim, tidakTerkirim, terjadwal, totalInput,
+        kurangBotol, lebihBotol, sisaRencana, kurangKarton, pct,
+        iplTerkirim, gaTerkirim, kiaTerkirim
+      };
+    }
+
+    function getMonthKeysSorted() {
+      return Object.keys(state.db.months).sort().reverse();
+    }
+
+    function renderMonthSelect() {
+      const sel = document.getElementById('monthSelect');
+      const keys = getMonthKeysSorted();
+      if (!state.db.months[state.activeMonth] && keys.length) state.activeMonth = keys[0];
+      sel.innerHTML = keys.map(k => `<option value="${k}" ${k === state.activeMonth ? 'selected' : ''}>${state.db.months[k].label}</option>`).join('');
+    }
+
+    function renderKPIs() {
+      const m = state.db.months[state.activeMonth];
+      let totPO = 0, totTerkirim = 0, totTerjadwal = 0, totTidak = 0, itemLunas = 0;
+      m.items.forEach(it => {
+        const st = calcItemStats(it);
+        totPO += st.qtyPO;
+        totTerkirim += st.terkirim;
+        totTerjadwal += st.terjadwal;
+        totTidak += st.tidakTerkirim;
+        if (st.terkirim >= st.qtyPO && st.qtyPO > 0) itemLunas++;
+      });
+      const kurang = Math.max(0, totPO - totTerkirim);
+      const pct = totPO > 0 ? ((totTerkirim / totPO) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('kpiStrip').innerHTML = `
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs">
+          <div class="text-[11px] font-medium text-slate-500">Total Qty PO (${m.label})</div>
+          <div class="text-xl font-bold text-slate-900 mt-0.5">${fmt(totPO)} <span class="text-xs font-normal text-slate-500">botol</span></div>
+          <div class="text-[11px] text-slate-500 mt-1">${m.items.length} item produk (${itemLunas} terpenuhi 100%)</div>
+        </div>
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 shadow-xs">
+          <div class="text-[11px] font-semibold text-emerald-800">Sudah Terkirim (Hijau)</div>
+          <div class="text-xl font-bold text-emerald-700 mt-0.5">${fmt(totTerkirim)} <span class="text-xs font-normal">botol</span></div>
+          <div class="text-[11px] text-emerald-700 mt-1">${pct}% dari total PO</div>
+        </div>
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 shadow-xs">
+          <div class="text-[11px] font-semibold text-amber-800">Kekurangan PO</div>
+          <div class="text-xl font-bold text-amber-700 mt-0.5">${fmt(kurang)} <span class="text-xs font-normal">botol</span></div>
+          <div class="text-[11px] text-amber-700 mt-1">Belum berstatus terkirim</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs">
+          <div class="text-[11px] font-medium text-slate-500">Terjadwal (Belum Hijau)</div>
+          <div class="text-xl font-bold text-slate-800 mt-0.5">${fmt(totTerjadwal)} <span class="text-xs font-normal text-slate-500">botol</span></div>
+          <div class="text-[11px] text-slate-500 mt-1">Menunggu konfirmasi kirim</div>
+        </div>
+        <div class="bg-rose-50 border border-rose-200 rounded-xl p-3.5 shadow-xs">
+          <div class="text-[11px] font-semibold text-rose-800">Tidak Terkirim (Merah)</div>
+          <div class="text-xl font-bold text-rose-700 mt-0.5">${fmt(totTidak)} <span class="text-xs font-normal">botol</span></div>
+          <div class="text-[11px] text-rose-700 mt-1">Perlu penjadwalan ulang</div>
+        </div>
+      `;
+    }
+
+    function getFilteredItems() {
+      const m = state.db.months[state.activeMonth];
+      return m.items.filter(it => {
+        if (state.search && !it.produk.toLowerCase().includes(state.search.toLowerCase())) return false;
+        const st = calcItemStats(it);
+        if (state.filterStatus === 'lunas' && st.terkirim < st.qtyPO) return false;
+        if (state.filterStatus === 'kurang' && st.terkirim >= st.qtyPO) return false;
+        return true;
+      });
+    }
+
+    function renderMonitoringTable() {
+      const items = getFilteredItems();
+      let maxDeliv = 3;
+      items.forEach(it => {
+        (it.deliveries || []).forEach(d => {
+          if (d.ke > maxDeliv) maxDeliv = d.ke;
+        });
+      });
+
+      let thead = `<thead>
+        <tr>
+          <th rowspan="3" class="sticky-col-1 text-left min-w-[130px]">Produk</th>
+          <th rowspan="3">Qty PO<br>(botol)</th>
+          <th rowspan="3">Qty<br>(karton)</th>
+          <th rowspan="3" class="bg-emerald-50 text-emerald-900">Terkirim<br>(Hijau)</th>
+          <th rowspan="3" class="bg-blue-50 text-blue-900">Sisa PO<br>(botol)</th>`;
+      for (let k = 1; k <= maxDeliv; k++) {
+        thead += `<th colspan="5" class="bg-slate-100">Kiriman ${k}</th>`;
+      }
+      thead += `<th rowspan="3">Aksi</th></tr><tr>`;
+      for (let k = 1; k <= maxDeliv; k++) {
+        thead += `<th rowspan="2">Tgl / Catatan</th><th colspan="4">Lokasi Kiriman</th>`;
+      }
+      thead += `</tr><tr>`;
+      for (let k = 1; k <= maxDeliv; k++) {
+        thead += `<th>IPL</th><th>Gedung A</th><th>Kiara</th><th class="bg-amber-50">Total</th>`;
+      }
+      thead += `</tr></thead>`;
+
+      let tbody = '<tbody>';
+      if (items.length === 0) {
+        tbody += `<tr><td colspan="${6 + maxDeliv*5}" class="text-center py-8 text-slate-400">Tidak ada data produk sesuai filter. Klik <strong>+ Tambah Produk / PO</strong> untuk menambah.</td></tr>`;
+      } else {
+        items.forEach(it => {
+          const st = calcItemStats(it);
+          const sisaClass = st.kurangBotol === 0 ? 'text-emerald-700 font-bold bg-emerald-50/50' : 'text-rose-700 font-semibold bg-blue-50/30';
+          tbody += `<tr class="hover:bg-slate-50/70">
+            <td class="sticky-col-1 font-semibold text-slate-900">${it.produk}</td>
+            <td class="text-right font-medium cell-clickable" data-action="edit-po" data-id="${it.id}" title="Klik untuk edit Qty PO">${fmt(st.qtyPO)}</td>
+            <td class="text-right text-slate-600">${fmt(st.qtyKarton)}</td>
+            <td class="text-right font-bold text-emerald-700 bg-emerald-50/40">${fmt(st.terkirim)}</td>
+            <td class="text-right ${sisaClass}">${st.kurangBotol === 0 ? '✓ Lunas' : fmt(-st.kurangBotol)}</td>`;
+
+          for (let k = 1; k <= maxDeliv; k++) {
+            const d = (it.deliveries || []).find(x => x.ke === k);
+            if (!d) {
+              tbody += `
+                <td class="text-center text-slate-300 cell-clickable" data-action="edit-cell" data-id="${it.id}" data-ke="${k}" title="Klik untuk input Kiriman ${k}">+</td>
+                <td class="text-center text-slate-300 cell-clickable" data-action="edit-cell" data-id="${it.id}" data-ke="${k}">-</td>
+                <td class="text-center text-slate-300 cell-clickable" data-action="edit-cell" data-id="${it.id}" data-ke="${k}">-</td>
+                <td class="text-center text-slate-300 cell-clickable" data-action="edit-cell" data-id="${it.id}" data-ke="${k}">-</td>
+                <td class="text-right text-slate-300 bg-amber-50/30">0</td>`;
+            } else {
+              const totK = (Number(d.ipl.qty)||0) + (Number(d.gedungA.qty)||0) + (Number(d.kiara.qty)||0);
+              const tglLabel = d.tanggal || '-';
+              const hasNote = d.catatan && d.catatan.trim().length > 0;
+              const cls = (loc) => {
+                if (!loc || !loc.qty) return 'cell-terjadwal text-slate-300';
+                if (loc.status === 'terkirim') return 'cell-terkirim';
+                if (loc.status === 'tidak_terkirim') return 'cell-tidak';
+                return 'cell-terjadwal';
+              };
+              tbody += `
+                <td class="text-center text-slate-700 cell-clickable max-w-[140px] truncate" data-action="edit-cell" data-id="${it.id}" data-ke="${k}" title="${hasNote ? d.catatan : 'Klik untuk edit tanggal/catatan'}">
+                  ${tglLabel}${hasNote ? ' <span class="text-emerald-600">📝</span>' : ''}
+                </td>
+                <td class="text-right cell-clickable ${cls(d.ipl)}" data-action="edit-cell" data-id="${it.id}" data-ke="${k}" data-loc="ipl" title="Klik untuk ubah nilai / status Hijau-Merah">${d.ipl.qty ? fmt(d.ipl.qty) : '-'}</td>
+                <td class="text-right cell-clickable ${cls(d.gedungA)}" data-action="edit-cell" data-id="${it.id}" data-ke="${k}" data-loc="gedungA" title="Klik untuk ubah nilai / status Hijau-Merah">${d.gedungA.qty ? fmt(d.gedungA.qty) : '-'}</td>
+                <td class="text-right cell-clickable ${cls(d.kiara)}" data-action="edit-cell" data-id="${it.id}" data-ke="${k}" data-loc="kiara" title="Klik untuk ubah nilai / status Hijau-Merah">${d.kiara.qty ? fmt(d.kiara.qty) : '-'}</td>
+                <td class="text-right font-semibold bg-amber-50/60 text-slate-800">${fmt(totK)}</td>`;
+            }
+          }
+
+          tbody += `<td class="text-center">
+            <button data-action="add-deliv-row" data-id="${it.id}" class="px-2 py-1 text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 rounded mr-1" title="Tambah Kiriman">+ Kirim</button>
+            <button data-action="del-row" data-id="${it.id}" class="px-1.5 py-1 text-[11px] bg-rose-50 hover:bg-rose-100 text-rose-700 rounded" title="Hapus Baris">✕</button>
+          </td></tr>`;
+        });
+      }
+      tbody += '</tbody>';
+      document.getElementById('monitoringTable').innerHTML = thead + tbody;
+
+      renderGreenSummary();
+    }
+
+    function renderGreenSummary() {
+      const m = state.db.months[state.activeMonth];
+      document.getElementById('noteMonthLabel').textContent = m.label;
+      const cards = [];
+      m.items.forEach(it => {
+        const greenDelivs = [];
+        (it.deliveries || []).forEach(d => {
+          const locs = [];
+          if (d.ipl.qty > 0 && d.ipl.status === 'terkirim') locs.push(`IPL: ${fmt(d.ipl.qty)}`);
+          if (d.gedungA.qty > 0 && d.gedungA.status === 'terkirim') locs.push(`Gedung A: ${fmt(d.gedungA.qty)}`);
+          if (d.kiara.qty > 0 && d.kiara.status === 'terkirim') locs.push(`Kiara: ${fmt(d.kiara.qty)}`);
+          if (locs.length > 0 || (d.catatan && d.catatan.trim())) {
+            greenDelivs.push({ ke: d.ke, tanggal: d.tanggal, locs, catatan: d.catatan });
+          }
+        });
+        if (greenDelivs.length > 0) {
+          const st = calcItemStats(it);
+          cards.push(`
+            <div class="p-3 rounded-lg border ${st.terkirim > 0 ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50 border-slate-200'}">
+              <div class="flex items-center justify-between mb-1">
+                <span class="font-bold text-slate-900">${it.produk}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${st.terkirim >= st.qtyPO ? 'bg-emerald-600 text-white' : 'bg-emerald-100 text-emerald-800'}">
+                  ✓ Terkirim ${fmt(st.terkirim)} / ${fmt(st.qtyPO)}
+                </span>
+              </div>
+              <ul class="space-y-1 text-slate-700">
+                ${greenDelivs.map(g => `
+                  <li>
+                    <span class="font-medium">Kiriman ${g.ke} (Tgl ${g.tanggal || '-'}):</span>
+                    ${g.locs.length ? `<span class="text-emerald-800 font-medium">Sudah terkirim [${g.locs.join(', ')}]</span>` : '<span class="text-slate-500">Belum hijau</span>'}
+                    ${g.catatan ? `<div class="text-slate-600 italic mt-0.5">Catatan: "${g.catatan}"</div>` : ''}
+                  </li>
+                `).join('')}
+              </ul>
+            </div>
+          `);
+        }
+      });
+      document.getElementById('greenSummaryGrid').innerHTML = cards.length
+        ? cards.join('')
+        : '<div class="col-span-full text-slate-400 py-3">Belum ada kiriman berstatus hijau (terkirim) atau catatan di bulan ini.</div>';
+    }
+
+    function renderRekapTab() {
+      const items = getFilteredItems();
+      let html = `<thead class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
+        <tr>
+          <th class="p-2.5">Produk</th>
+          <th class="p-2.5 text-right">Qty PO (botol)</th>
+          <th class="p-2.5 text-right">Total Realisasi Terkirim (Hijau)</th>
+          <th class="p-2.5 text-right">Terjadwal (Belum Hijau)</th>
+          <th class="p-2.5 text-right">Kekurangan (botol)</th>
+          <th class="p-2.5 text-right">Kekurangan (karton)</th>
+          <th class="p-2.5 text-center">Progress</th>
+        </tr>
+      </thead><tbody class="divide-y divide-slate-200">`;
+
+      items.forEach(it => {
+        const st = calcItemStats(it);
+        html += `<tr class="hover:bg-slate-50">
+          <td class="p-2.5 font-semibold text-slate-900">${it.produk}</td>
+          <td class="p-2.5 text-right">${fmt(st.qtyPO)}</td>
+          <td class="p-2.5 text-right font-bold text-emerald-700 bg-emerald-50/50">${fmt(st.terkirim)}</td>
+          <td class="p-2.5 text-right text-slate-600">${fmt(st.terjadwal)}</td>
+          <td class="p-2.5 text-right font-semibold ${st.kurangBotol === 0 ? 'text-emerald-600' : 'text-rose-600'}">${st.kurangBotol === 0 ? '-' : fmt(st.kurangBotol)}</td>
+          <td class="p-2.5 text-right ${st.kurangBotol === 0 ? 'text-emerald-600' : 'text-rose-600'}">${st.kurangBotol === 0 ? '0' : fmt(st.kurangKarton)}</td>
+          <td class="p-2.5">
+            <div class="flex items-center gap-2">
+              <div class="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden">
+                <div class="h-full bg-emerald-500 rounded-full" style="width:${st.pct.toFixed(1)}%"></div>
+              </div>
+              <span class="w-10 text-right font-medium">${st.pct.toFixed(0)}%</span>
+            </div>
+          </td>
+        </tr>`;
+      });
+      html += '</tbody>';
+      document.getElementById('rekapTable').innerHTML = html;
+
+      // Chart
+      const ctx = document.getElementById('rekapChart').getContext('2d');
+      if (charts.rekap) charts.rekap.destroy();
+      charts.rekap = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: items.map(i => i.produk),
+          datasets: [
+            { label: 'Terkirim (Hijau)', data: items.map(i => calcItemStats(i).terkirim), backgroundColor: '#10b981', borderRadius: 4 },
+            { label: 'Kekurangan PO', data: items.map(i => calcItemStats(i).kurangBotol), backgroundColor: '#f43f5e', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+        }
+      });
+    }
+
+    function renderCatatanTab() {
+      const m = state.db.months[state.activeMonth];
+      const f = state.logFilterStatus;
+      const rows = [];
+      m.items.forEach(it => {
+        (it.deliveries || []).forEach(d => {
+          [['IPL', 'ipl', d.ipl], ['Gedung A', 'gedungA', d.gedungA], ['Kiara', 'kiara', d.kiara]].forEach(([locLabel, locKey, obj]) => {
+            if (!obj || (!obj.qty && !d.catatan)) return;
+            if (obj.qty === 0 && locKey !== 'ipl') return;
+            const st = obj.status || 'terjadwal';
+            if (f !== 'all' && st !== f) return;
+            rows.push({
+              id: it.id, produk: it.produk, ke: d.ke, tanggal: d.tanggal,
+              lokasi: locLabel, locKey, qty: obj.qty, status: st, catatan: d.catatan || ''
+            });
+          });
+        });
+      });
+
+      let html = `<thead class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
+        <tr>
+          <th class="p-2.5">Produk</th>
+          <th class="p-2.5">Kiriman</th>
+          <th class="p-2.5">Tanggal</th>
+          <th class="p-2.5">Lokasi</th>
+          <th class="p-2.5 text-right">Qty (botol)</th>
+          <th class="p-2.5">Status</th>
+          <th class="p-2.5">Catatan / Informasi</th>
+          <th class="p-2.5 text-center">Edit</th>
+        </tr>
+      </thead><tbody class="divide-y divide-slate-200">`;
+
+      if (!rows.length) {
+        html += `<tr><td colspan="8" class="p-6 text-center text-slate-400">Tidak ada log kiriman untuk filter ini.</td></tr>`;
+      } else {
+        rows.forEach(r => {
+          const badge = r.status === 'terkirim'
+            ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">✓ Terkirim (Hijau)</span>'
+            : r.status === 'tidak_terkirim'
+              ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-semibold">✕ Tidak Terkirim (Merah)</span>'
+              : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">◷ Terjadwal</span>';
+          const infoText = r.catatan
+            ? r.catatan
+            : (r.status === 'terkirim' ? `Sudah terkirim ke ${r.lokasi} (Tgl ${r.tanggal || '-'})` : '-');
+          html += `<tr class="hover:bg-slate-50">
+            <td class="p-2.5 font-semibold text-slate-900">${r.produk}</td>
+            <td class="p-2.5">Kiriman ${r.ke}</td>
+            <td class="p-2.5">${r.tanggal || '-'}</td>
+            <td class="p-2.5 font-medium">${r.lokasi}</td>
+            <td class="p-2.5 text-right font-semibold">${fmt(r.qty)}</td>
+            <td class="p-2.5">${badge}</td>
+            <td class="p-2.5 text-slate-700">${infoText}</td>
+            <td class="p-2.5 text-center">
+              <button data-action="edit-cell" data-id="${r.id}" data-ke="${r.ke}" data-loc="${r.locKey}" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded text-slate-700">Ubah</button>
+            </td>
+          </tr>`;
+        });
+      }
+      html += '</tbody>';
+      document.getElementById('logTable').innerHTML = html;
+    }
+
+    function renderMasterTab() {
+      let html = `<thead class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
+        <tr>
+          <th class="p-2.5">Nama Produk</th>
+          <th class="p-2.5 text-right">Isi per Karton (botol)</th>
+          <th class="p-2.5 text-right">Disc KF (%)</th>
+          <th class="p-2.5 text-right">Disc Marketing (%)</th>
+          <th class="p-2.5 text-right">Setting Harga (Rp)</th>
+          <th class="p-2.5 text-center">Aksi</th>
+        </tr>
+      </thead><tbody class="divide-y divide-slate-200">`;
+
+      state.db.masterProduk.forEach((m, idx) => {
+        html += `<tr class="hover:bg-slate-50">
+          <td class="p-2.5 font-semibold text-slate-900">${m.produk}</td>
+          <td class="p-2.5 text-right">${fmt(m.isiKarton)}</td>
+          <td class="p-2.5 text-right">${m.discKF}%</td>
+          <td class="p-2.5 text-right">${m.discMarketing}%</td>
+          <td class="p-2.5 text-right font-medium">${m.settingHarga ? 'Rp ' + fmt(m.settingHarga) : '-'}</td>
+          <td class="p-2.5 text-center">
+            <button data-action="edit-master" data-idx="${idx}" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded text-slate-700">Edit</button>
+          </td>
+        </tr>`;
+      });
+      html += '</tbody>';
+      document.getElementById('masterTable').innerHTML = html;
+    }
+
+    function renderLintasTab() {
+      const keys = Object.keys(state.db.months).sort();
+      const labels = [], poArr = [], sentArr = [];
+      let iplAll = 0, gaAll = 0, kiaAll = 0;
+
+      let tbl = `<thead class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
+        <tr>
+          <th class="p-2.5">Bulan</th>
+          <th class="p-2.5 text-right">Jumlah Item PO</th>
+          <th class="p-2.5 text-right">Total Qty PO (botol)</th>
+          <th class="p-2.5 text-right">Total Terkirim Hijau</th>
+          <th class="p-2.5 text-right">Kekurangan (botol)</th>
+          <th class="p-2.5 text-right">Pemenuhan</th>
+        </tr>
+      </thead><tbody class="divide-y divide-slate-200">`;
+
+      keys.forEach(k => {
+        const m = state.db.months[k];
+        let p = 0, s = 0;
+        m.items.forEach(it => {
+          const st = calcItemStats(it);
+          p += st.qtyPO;
+          s += st.terkirim;
+          if (['2026-09','2026-10','2026-11','2026-12'].includes(k) || k > '2026-12') {
+            iplAll += st.iplTerkirim;
+            gaAll += st.gaTerkirim;
+            kiaAll += st.kiaTerkirim;
+          }
+        });
+        labels.push(m.label.replace(' 2026', ''));
+        poArr.push(p);
+        sentArr.push(s);
+        const pct = p > 0 ? ((s / p) * 100).toFixed(1) : '0.0';
+        tbl += `<tr class="hover:bg-slate-50 cursor-pointer" data-jump-month="${k}">
+          <td class="p-2.5 font-semibold text-slate-900">${m.label}</td>
+          <td class="p-2.5 text-right">${m.items.length}</td>
+          <td class="p-2.5 text-right">${fmt(p)}</td>
+          <td class="p-2.5 text-right font-bold text-emerald-700">${fmt(s)}</td>
+          <td class="p-2.5 text-right text-rose-600">${fmt(Math.max(0, p - s))}</td>
+          <td class="p-2.5 text-right font-semibold">${pct}%</td>
+        </tr>`;
+      });
+      tbl += '</tbody>';
+      document.getElementById('lintasTable').innerHTML = tbl;
+
+      const ctx1 = document.getElementById('trendChart').getContext('2d');
+      if (charts.trend) charts.trend.destroy();
+      charts.trend = new Chart(ctx1, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Total PO', data: poArr, borderColor: '#334155', backgroundColor: 'rgba(51,65,85,0.1)', tension: 0.25 },
+            { label: 'Terkirim (Hijau)', data: sentArr, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.15)', fill: true, tension: 0.25 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+      });
+
+      const ctx2 = document.getElementById('locationChart').getContext('2d');
+      if (charts.location) charts.location.destroy();
+      charts.location = new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+          labels: ['IPL', 'Gedung A', 'Kiara'],
+          datasets: [{ data: [iplAll, gaAll, kiaAll], backgroundColor: ['#10b981', '#3b82f6', '#f59e0b'] }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+      });
+    }
+
+    function renderAll() {
+      renderMonthSelect();
+      renderKPIs();
+      const t = state.activeTab;
+      ['monitoring', 'rekap', 'catatan', 'master', 'lintas'].forEach(name => {
+        document.getElementById(`tab-${name}`).classList.toggle('hidden', name !== t);
+      });
+      document.getElementById('legendBar').classList.toggle('hidden', t === 'master' || t === 'lintas');
+
+      if (t === 'monitoring') renderMonitoringTable();
+      if (t === 'rekap') renderRekapTab();
+      if (t === 'catatan') renderCatatanTab();
+      if (t === 'master') renderMasterTab();
+      if (t === 'lintas') renderLintasTab();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // MODAL HELPERS
+    function openModal(title, bodyHtml, footerHtml) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = bodyHtml;
+      document.getElementById('modalFooter').innerHTML = footerHtml;
+      const ov = document.getElementById('modalOverlay');
+      ov.classList.remove('hidden');
+      ov.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeModal() {
+      const ov = document.getElementById('modalOverlay');
+      ov.classList.add('hidden');
+      ov.classList.remove('flex');
+    }
+
+    function openEditCellModal(itemId, ke) {
+      const m = state.db.months[state.activeMonth];
+      const it = m.items.find(x => x.id === itemId);
+      if (!it) return;
+      let d = (it.deliveries || []).find(x => x.ke === ke);
+      if (!d) {
+        d = {
+          ke, tanggal: '', catatan: '',
+          ipl: { qty: 0, status: 'terjadwal' },
+          gedungA: { qty: 0, status: 'terjadwal' },
+          kiara: { qty: 0, status: 'terjadwal' }
+        };
+      }
+      const statusOpts = (val) => `
+        <option value="terkirim" ${val === 'terkirim' ? 'selected' : ''}>Hijau — Sudah Terkirim</option>
+        <option value="tidak_terkirim" ${val === 'tidak_terkirim' ? 'selected' : ''}>Merah — Tidak Terkirim</option>
+        <option value="terjadwal" ${val === 'terjadwal' ? 'selected' : ''}>Putih — Terjadwal / Belum</option>
+      `;
+      openModal(
+        `Edit Kiriman ${ke} — ${it.produk} (${m.label})`,
+        `
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Tanggal Kirim</label>
+              <input id="mTgl" type="text" value="${d.tanggal || ''}" placeholder="cth: 14" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Set Semua Status</label>
+              <select id="mSetAll" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-slate-50">
+                <option value="">-- Pilih cepat --</option>
+                <option value="terkirim">Semua Hijau (Sudah Terkirim)</option>
+                <option value="tidak_terkirim">Semua Merah (Tidak Terkirim)</option>
+                <option value="terjadwal">Semua Putih (Terjadwal)</option>
+              </select>
+            </div>
+          </div>
+          <div class="space-y-2.5 pt-2">
+            ${[['IPL', 'Ipl', d.ipl], ['Gedung A', 'Ga', d.gedungA], ['Kiara', 'Kia', d.kiara]].map(([lbl, key, obj]) => `
+              <div class="grid grid-cols-2 gap-2 items-center bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">${lbl} (botol)</label>
+                  <input id="mQty${key}" type="number" min="0" value="${obj.qty || 0}" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Status Warna</label>
+                  <select id="mSt${key}" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">${statusOpts(obj.status)}</select>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Catatan / Informasi Pengiriman</label>
+            <textarea id="mCatatan" rows="2" placeholder="Contoh: Sudah terkirim lengkap ke IPL & Gedung A" class="w-full px-3 py-2 border border-slate-300 rounded-lg">${d.catatan || ''}</textarea>
+          </div>
+        `,
+        `
+          <button id="mCancel" class="px-3.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-50">Batal</button>
+          <button id="mSaveCell" class="px-4 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg">Simpan Perubahan</button>
+        `
+      );
+      document.getElementById('mCancel').onclick = closeModal;
+      document.getElementById('mSetAll').onchange = (e) => {
+        if (!e.target.value) return;
+        ['Ipl', 'Ga', 'Kia'].forEach(k => document.getElementById(`mSt${k}`).value = e.target.value);
+      };
+      document.getElementById('mSaveCell').onclick = () => {
+        const updated = {
+          ke,
+          tanggal: document.getElementById('mTgl').value.trim(),
+          catatan: document.getElementById('mCatatan').value.trim(),
+          ipl: { qty: Number(document.getElementById('mQtyIpl').value) || 0, status: document.getElementById('mStIpl').value },
+          gedungA: { qty: Number(document.getElementById('mQtyGa').value) || 0, status: document.getElementById('mStGa').value },
+          kiara: { qty: Number(document.getElementById('mQtyKia').value) || 0, status: document.getElementById('mStKia').value }
+        };
+        const idx = (it.deliveries || []).findIndex(x => x.ke === ke);
+        if (idx >= 0) it.deliveries[idx] = updated;
+        else { it.deliveries = it.deliveries || []; it.deliveries.push(updated); }
+        saveState();
+        closeModal();
+        renderAll();
+        showToast(`Kiriman ${ke} untuk ${it.produk} berhasil disimpan!`);
+        pushToSheet({ action: 'updateDelivery', month: state.activeMonth, produk: it.produk, ...updated });
+      };
+    }
+
+    function openAddPoModal() {
+      const prods = state.db.masterProduk.map(m => `<option value="${m.produk}">${m.produk} (${m.isiKarton} btl/krt)</option>`).join('');
+      openModal(
+        `Tambah Produk / PO Baru (${state.db.months[state.activeMonth].label})`,
+        `
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Pilih Produk</label>
+            <select id="newPoProd" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">${prods}</select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Qty PO (botol)</label>
+            <input id="newPoQty" type="number" min="1" placeholder="cth: 10000" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+          </div>
+        `,
+        `
+          <button id="mCancel" class="px-3.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg">Batal</button>
+          <button id="mSavePo" class="px-4 py-1.5 text-xs font-semibold bg-emerald-600 text-white rounded-lg">Tambahkan ke Tabel</button>
+        `
+      );
+      document.getElementById('mCancel').onclick = closeModal;
+      document.getElementById('mSavePo').onclick = () => {
+        const produk = document.getElementById('newPoProd').value;
+        const qtyPO = Number(document.getElementById('newPoQty').value) || 0;
+        if (qtyPO <= 0) { showToast('Masukkan Qty PO lebih dari 0'); return; }
+        const m = state.db.months[state.activeMonth];
+        m.items.push({ id: `${state.activeMonth}-${Date.now()}`, produk, qtyPO, deliveries: [] });
+        saveState();
+        closeModal();
+        renderAll();
+        showToast(`PO ${produk} (${fmt(qtyPO)} botol) ditambahkan!`);
+        pushToSheet({ action: 'addProduct', month: state.activeMonth, produk, qtyPO });
+      };
+    }
+
+    function openQuickDeliveryModal(preselectedId = null) {
+      const m = state.db.months[state.activeMonth];
+      if (!m.items.length) { showToast('Tambahkan produk PO terlebih dahulu'); return; }
+      const itemOpts = m.items.map(it => `<option value="${it.id}" ${it.id === preselectedId ? 'selected' : ''}>${it.produk} (PO: ${fmt(it.qtyPO)})</option>`).join('');
+      openModal(
+        `Input Kiriman Baru (${m.label})`,
+        `
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Produk</label>
+            <select id="qdItem" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">${itemOpts}</select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Kiriman Ke-</label>
+              <input id="qdKe" type="number" min="1" value="1" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Tanggal</label>
+              <input id="qdTgl" type="text" placeholder="cth: 15" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="block font-semibold mb-1">IPL (botol)</label><input id="qdIpl" type="number" min="0" value="0" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" /></div>
+            <div><label class="block font-semibold mb-1">Gedung A</label><input id="qdGa" type="number" min="0" value="0" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" /></div>
+            <div><label class="block font-semibold mb-1">Kiara</label><input id="qdKia" type="number" min="0" value="0" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg" /></div>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Status Warna Pengiriman</label>
+            <select id="qdStatus" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-emerald-50 font-medium text-emerald-900">
+              <option value="terkirim">Hijau — Sudah Terkirim</option>
+              <option value="terjadwal">Putih — Terjadwal / Rencana</option>
+              <option value="tidak_terkirim">Merah — Tidak Terkirim</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Catatan / Informasi</label>
+            <input id="qdCatatan" type="text" placeholder="cth: Sudah terkirim sesuai jadwal" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+          </div>
+        `,
+        `
+          <button id="mCancel" class="px-3.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg">Batal</button>
+          <button id="mSaveQd" class="px-4 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-lg">Simpan Kiriman</button>
+        `
+      );
+      const syncNextKe = () => {
+        const it = m.items.find(x => x.id === document.getElementById('qdItem').value);
+        const maxK = (it?.deliveries || []).reduce((acc, x) => Math.max(acc, x.ke), 0);
+        document.getElementById('qdKe').value = maxK + 1;
+      };
+      syncNextKe();
+      document.getElementById('qdItem').onchange = syncNextKe;
+      document.getElementById('mCancel').onclick = closeModal;
+      document.getElementById('mSaveQd').onclick = () => {
+        const it = m.items.find(x => x.id === document.getElementById('qdItem').value);
+        const ke = Number(document.getElementById('qdKe').value) || 1;
+        const st = document.getElementById('qdStatus').value;
+        const payload = {
+          ke,
+          tanggal: document.getElementById('qdTgl').value.trim(),
+          catatan: document.getElementById('qdCatatan').value.trim(),
+          ipl: { qty: Number(document.getElementById('qdIpl').value) || 0, status: st },
+          gedungA: { qty: Number(document.getElementById('qdGa').value) || 0, status: st },
+          kiara: { qty: Number(document.getElementById('qdKia').value) || 0, status: st }
+        };
+        const idx = (it.deliveries || []).findIndex(x => x.ke === ke);
+        if (idx >= 0) it.deliveries[idx] = payload;
+        else { it.deliveries = it.deliveries || []; it.deliveries.push(payload); }
+        saveState();
+        closeModal();
+        renderAll();
+        showToast(`Kiriman ${ke} untuk ${it.produk} disimpan!`);
+        pushToSheet({ action: 'updateDelivery', month: state.activeMonth, produk: it.produk, ...payload });
+      };
+    }
+
+    // EVENT LISTENERS
+    document.getElementById('monthSelect').addEventListener('change', e => {
+      state.activeMonth = e.target.value;
+      renderAll();
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('active');
+          b.classList.add('bg-white', 'text-slate-700');
+        });
+        btn.classList.add('active');
+        btn.classList.remove('bg-white', 'text-slate-700');
+        state.activeTab = btn.dataset.tab;
+        renderAll();
+      });
+    });
+
+    document.getElementById('searchProduct').addEventListener('input', e => {
+      state.search = e.target.value;
+      renderAll();
+    });
+    document.getElementById('filterStatus').addEventListener('change', e => {
+      state.filterStatus = e.target.value;
+      renderAll();
+    });
+    document.getElementById('logFilterStatus').addEventListener('change', e => {
+      state.logFilterStatus = e.target.value;
+      renderCatatanTab();
+    });
+
+    document.getElementById('btnAddPo').addEventListener('click', openAddPoModal);
+    document.getElementById('btnAddDelivery').addEventListener('click', () => openQuickDeliveryModal());
+    document.getElementById('btnAddNoteQuick').addEventListener('click', () => openQuickDeliveryModal());
+    document.getElementById('modalClose').addEventListener('click', closeModal);
+
+    document.getElementById('btnAddMonth').addEventListener('click', () => {
+      openModal(
+        'Tambah Bulan Monitoring Baru',
+        `
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Kode Bulan (YYYY-MM)</label>
+            <input id="nmKey" type="text" value="2027-01" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Nama Tampilan</label>
+            <input id="nmLabel" type="text" value="Januari 2027" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+          </div>
+        `,
+        `
+          <button id="mCancel" class="px-3.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg">Batal</button>
+          <button id="mSaveMonth" class="px-4 py-1.5 text-xs font-semibold bg-emerald-600 text-white rounded-lg">Buat Bulan</button>
+        `
+      );
+      document.getElementById('mCancel').onclick = closeModal;
+      document.getElementById('mSaveMonth').onclick = () => {
+        const k = document.getElementById('nmKey').value.trim();
+        const l = document.getElementById('nmLabel').value.trim();
+        if (!k || !l) return;
+        if (!state.db.months[k]) state.db.months[k] = { label: l, items: [] };
+        state.activeMonth = k;
+        saveState();
+        closeModal();
+        renderAll();
+        showToast(`Bulan ${l} ditambahkan!`);
+      };
+    });
+
+    document.getElementById('btnAddMasterProd').addEventListener('click', () => {
+      openModal(
+        'Tambah Master Produk Baru',
+        `
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block font-semibold mb-1">Nama Produk</label><input id="mpName" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
+            <div><label class="block font-semibold mb-1">Isi / Karton</label><input id="mpKarton" type="number" value="20" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
+            <div><label class="block font-semibold mb-1">Disc KF (%)</label><input id="mpKf" type="number" step="0.01" value="4" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
+            <div><label class="block font-semibold mb-1">Disc Mkt (%)</label><input id="mpMkt" type="number" step="0.01" value="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
+          </div>
+          <div><label class="block font-semibold mb-1">Setting Harga (Rp)</label><input id="mpHarga" type="number" placeholder="Opsional" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
+        `,
+        `
+          <button id="mCancel" class="px-3.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg">Batal</button>
+          <button id="mSaveMp" class="px-4 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-lg">Simpan Produk</button>
+        `
+      );
+      document.getElementById('mCancel').onclick = closeModal;
+      document.getElementById('mSaveMp').onclick = () => {
+        const p = document.getElementById('mpName').value.trim();
+        if (!p) return;
+        state.db.masterProduk.push({
+          produk: p,
+          isiKarton: Number(document.getElementById('mpKarton').value) || 20,
+          discKF: Number(document.getElementById('mpKf').value) || 0,
+          discMarketing: Number(document.getElementById('mpMkt').value) || 0,
+          settingHarga: Number(document.getElementById('mpHarga').value) || null
+        });
+        saveState();
+        closeModal();
+        renderAll();
+        showToast(`Master produk ${p} ditambahkan!`);
+      };
+    });
+
+    document.getElementById('btnResetData').addEventListener('click', () => {
+      openModal(
+        'Reset ke Data Asli Spreadsheet?',
+        '<p class="text-slate-600">Semua input atau perubahan lokal akan dikembalikan ke data awal Google Spreadsheet <strong>Monitoring Satoria RSCM 2026</strong>.</p>',
+        `
+          <button id="mCancel" class="px-3.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg">Batal</button>
+          <button id="mConfirmReset" class="px-4 py-1.5 text-xs font-semibold bg-rose-600 text-white rounded-lg">Ya, Reset Data</button>
+        `
+      );
+      document.getElementById('mCancel').onclick = closeModal;
+      document.getElementById('mConfirmReset').onclick = () => {
+        state.db = clone(INITIAL_DB);
+        saveState();
+        closeModal();
+        renderAll();
+        showToast('Data dikembalikan ke database asli spreadsheet.');
+      };
+    });
+
+    document.getElementById('btnExportCsv').addEventListener('click', () => {
+      const m = state.db.months[state.activeMonth];
+      const rows = [['Bulan', 'Produk', 'Qty PO', 'Qty Karton', 'Terkirim (Hijau)', 'Kekurangan (botol)', 'Kekurangan (karton)']];
+      m.items.forEach(it => {
+        const st = calcItemStats(it);
+        rows.push([m.label, it.produk, st.qtyPO, st.qtyKarton, st.terkirim, st.kurangBotol, st.kurangKarton]);
+      });
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `monitoring_${state.activeMonth}.csv`;
+      a.click();
+      showToast('CSV berhasil diunduh!');
+    });
+
+    document.getElementById('btnExportJson').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state.db, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `monitoring_satoria_rscm_2026.json`;
+      a.click();
+      showToast('Database JSON berhasil diunduh!');
+    });
+
+    // Delegated clicks for tables
+    document.addEventListener('click', e => {
+      const target = e.target.closest('[data-action]');
+      if (target) {
+        const act = target.dataset.action;
+        const id = target.dataset.id;
+        if (act === 'edit-cell') {
+          openEditCellModal(id, Number(target.dataset.ke));
+        } else if (act === 'add-deliv-row') {
+          openQuickDeliveryModal(id);
+        } else if (act === 'edit-po') {
+          const it = state.db.months[state.activeMonth].items.find(x => x.id === id);
+          if (!it) return;
+          openModal(
+            `Edit Qty PO — ${it.produk}`,
+            `<div><label class="block font-semibold mb-1">Qty PO (botol)</label><input id="epQty" type="number" min="0" value="${it.qtyPO}" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>`,
+            `<button id="mCancel" class="px-3.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg">Batal</button><button id="mSaveEp" class="px-4 py-1.5 text-xs font-semibold bg-emerald-600 text-white rounded-lg">Simpan</button>`
+          );
+          document.getElementById('mCancel').onclick = closeModal;
+          document.getElementById('mSaveEp').onclick = () => {
+            it.qtyPO = Number(document.getElementById('epQty').value) || 0;
+            saveState(); closeModal(); renderAll(); showToast('Qty PO diperbarui!');
+            pushToSheet({ action: 'updatePO', month: state.activeMonth, produk: it.produk, qtyPO: it.qtyPO });
+          };
+        } else if (act === 'del-row') {
+          const m = state.db.months[state.activeMonth];
+          m.items = m.items.filter(x => x.id !== id);
+          saveState(); renderAll(); showToast('Baris produk dihapus.');
+        } else if (act === 'edit-master') {
+          const idx = Number(target.dataset.idx);
+          const mp = state.db.masterProduk[idx];
+          openModal(
+            `Edit Master — ${mp.produk}`,
+            `
+              <div class="grid grid-cols-2 gap-3">
+                <div><label class="block font-semibold mb-1">Isi / Karton</label><input id="emKarton" type="number" value="${mp.isiKarton}" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
+                <div><label class="block font-semibold mb-1">Setting Harga (Rp)</label><input id="emHarga" type="number" value="${mp.settingHarga || ''}" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
+                <div><label class="block font-semibold mb-1">Disc KF (%)</label><input id="emKf" type="number" step="0.01" value="${mp.discKF}" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
+                <div><label class="block font-semibold mb-1">Disc Mkt (%)</label><input id="emMkt" type="number" step="0.01" value="${mp.discMarketing}" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
+              </div>
+            `,
+            `<button id="mCancel" class="px-3.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg">Batal</button><button id="mSaveEm" class="px-4 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-lg">Simpan</button>`
+          );
+          document.getElementById('mCancel').onclick = closeModal;
+          document.getElementById('mSaveEm').onclick = () => {
+            mp.isiKarton = Number(document.getElementById('emKarton').value) || 20;
+            mp.settingHarga = Number(document.getElementById('emHarga').value) || null;
+            mp.discKF = Number(document.getElementById('emKf').value) || 0;
+            mp.discMarketing = Number(document.getElementById('emMkt').value) || 0;
+            saveState(); closeModal(); renderAll(); showToast(`Master ${mp.produk} diperbarui!`);
+          };
+        }
+      }
+      const jump = e.target.closest('[data-jump-month]');
+      if (jump) {
+        state.activeMonth = jump.dataset.jumpMonth;
+        document.querySelector('[data-tab="monitoring"]').click();
+      }
+    });
+
+    document.getElementById('btnSheetSync').addEventListener('click', () => {
+      const cur = getGasUrl();
+      openModal(
+        'Koneksi Google Spreadsheet (Apps Script)',
+        `
+          <p class="text-slate-600 leading-relaxed">Tempelkan <strong>Web App URL</strong> dari Google Apps Script Anda (<em>Deploy → New deployment → Web app → Who has access: Anyone</em>). Setelah terhubung, setiap input atau perubahan status warna hijau akan otomatis masuk ke Google Spreadsheet.</p>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">URL Web App Google Apps Script</label>
+            <input id="gasUrlInput" type="url" value="${cur}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button id="btnPullSheet" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 rounded-lg hover:bg-blue-100">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Tarik Data Bulan Ini dari Sheet
+            </button>
+          </div>
+        `,
+        `
+          <button id="mCancel" class="px-3.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg">Tutup</button>
+          <button id="mSaveGas" class="px-4 py-1.5 text-xs font-semibold bg-emerald-600 text-white rounded-lg">Simpan Koneksi</button>
+        `
+      );
+      document.getElementById('mCancel').onclick = closeModal;
+      document.getElementById('mSaveGas').onclick = () => {
+        setGasUrl(document.getElementById('gasUrlInput').value);
+        closeModal();
+        showToast(getGasUrl() ? 'URL Google Apps Script tersimpan!' : 'Koneksi Google Sheet dilepas.');
+      };
+      document.getElementById('btnPullSheet').onclick = () => {
+        setGasUrl(document.getElementById('gasUrlInput').value);
+        closeModal();
+        pullFromSheet();
+      };
+    });
+
+    loadState();
+    updateSyncBadge();
+    renderAll();
+  </script>
+</body>
+</html>
